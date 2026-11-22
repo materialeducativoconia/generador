@@ -4,7 +4,8 @@ import { useAuth } from '../auth/context'
 import { rememberReturnTo, saveWithGoogle, signInWithGoogle } from '../auth/google'
 import { Logo } from '../components/AppShell'
 import { LandingComposer } from '../components/LandingComposer'
-import { SHOWCASE_BASE, Showcase } from '../components/Showcase'
+import { PUBLIC_STORAGE, Showcase } from '../components/Showcase'
+import { coverPath } from '../lib/showcase'
 import { useSeriesList } from '../lib/queries'
 import { PUBLIC_PLAN_INFO } from '../lib/pricing'
 import { PlanCards } from '../components/PlanCards'
@@ -175,7 +176,7 @@ export function Welcome() {
           {TOPICS.map((t) => (
             <li key={t.slug}>
               <a href={topicHref(t)}>
-                <img src={`${SHOWCASE_BASE}/${t.cover}.webp`} alt="" loading="lazy" decoding="async" width={120} height={170} />
+                <img src={`${PUBLIC_STORAGE}/${coverPath(t.cover)}`} alt="" loading="lazy" decoding="async" width={120} height={170} />
                 <span className="eyebrow">{t.name}</span>
                 <strong>{t.title}</strong>
               </a>

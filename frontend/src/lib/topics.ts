@@ -12,7 +12,7 @@ export type Topic = {
   outline: string[]       // a sample table of contents
   includes: string[]      // what the material brings
   faq: [string, string][]
-  cover: string           // the showcase cover (lib/showcase) its pages open with
+  cover: string           // its cover's key in lib/showcase COVERS, each topic its own
 }
 
 export const TOPICS: Topic[] = [
@@ -35,7 +35,7 @@ export const TOPICS: Topic[] = [
     faq: [['¿Llega a fracciones y multiplicaciones?', 'Sí. Indica el tema y el grado; el contenido se ajusta al nivel que elijas.'], ['¿Las respuestas son correctas?', 'Los ejercicios se revisan antes de maquetarse y el solucionario sale de las mismas respuestas.']],
   },
   {
-    slug: 'libros-para-colorear', cover: 'colorear-dinosaurios', name: 'Libros para colorear', title: 'Libros para colorear personalizados',
+    slug: 'libros-para-colorear', cover: 'colorear-oceano', name: 'Libros para colorear', title: 'Libros para colorear personalizados',
     description: 'Crea libros para colorear de cualquier tema con dibujos de línea limpia, nombres de cada figura y portada propia. Descarga en PDF listo para imprimir.',
     intro: 'Libros para colorear con ilustraciones de línea clara pensadas para manos pequeñas, el nombre de cada dibujo y una portada a color.',
     audience: 'Preescolar (3–5 años)', request: 'Libro para colorear de animales de la granja, con el nombre de cada animal',
@@ -44,7 +44,7 @@ export const TOPICS: Topic[] = [
     faq: [['¿Puedo venderlos?', 'Desde el plan Creador tienes licencia comercial y la edición para imprenta con lomo y sangrado.'], ['¿Los dibujos son originales?', 'Sí, se generan para tu libro; no se copian de otros.']],
   },
   {
-    slug: 'ciencias-naturales', cover: 'ciencias-espacio', name: 'Ciencias naturales', title: 'Secuencias didácticas de ciencias naturales',
+    slug: 'ciencias-naturales', cover: 'reptiles', name: 'Ciencias naturales', title: 'Secuencias didácticas de ciencias naturales',
     description: 'Arma secuencias didácticas de ciencias: ciclo del agua, seres vivos, cuerpo humano y más, con experimentos caseros y actividades.',
     intro: 'Lecciones de ciencias con explicación clara, experimento casero, preguntas de comprensión y actividades para cada clase.',
     audience: 'Secundaria', request: 'Secuencia de lecciones sobre el ciclo del agua con un experimento casero por lección',
@@ -71,7 +71,7 @@ export const TOPICS: Topic[] = [
     faq: [['¿Incluye fuentes?', 'Sí, las fuentes consultadas aparecen al final.'], ['¿Puedo enfocarlo en mi país?', 'Sí, describe el tema y el enfoque que necesitas.']],
   },
   {
-    slug: 'geografia', cover: 'colorear-oceano', name: 'Geografía', title: 'Fichas de geografía con mapas para colorear',
+    slug: 'geografia', cover: 'felinos', name: 'Geografía', title: 'Fichas de geografía con mapas para colorear',
     description: 'Crea fichas de geografía con mapas para colorear y ubicar: continentes, océanos, relieve y climas, listas para imprimir.',
     intro: 'Cuadernillos de geografía con mapas, rosa de los vientos, actividades de ubicar y colorear, y datos clave de cada región.',
     audience: 'Primaria alta (9–12)', request: 'Cuadernillo de los continentes y océanos con mapas para colorear y ubicar',
@@ -89,7 +89,7 @@ export const TOPICS: Topic[] = [
     faq: [['¿Incluye partituras?', 'Sí, los pentagramas se dibujan con las notas de cada ejercicio.'], ['¿Sirve para otros instrumentos?', 'Sí: guitarra, flauta o teoría musical, describe lo que necesitas.']],
   },
   {
-    slug: 'educacion-socioemocional', cover: 'lectura-cuentos', name: 'Valores y emociones', title: 'Material de educación socioemocional',
+    slug: 'educacion-socioemocional', cover: 'juanito-ia', name: 'Valores y emociones', title: 'Material de educación socioemocional',
     description: 'Genera cuadernillos de emociones y valores: reconocer, nombrar y manejar emociones, con actividades y dibujos para niños.',
     intro: 'Actividades para reconocer y nombrar emociones, cuentos breves, preguntas para conversar y dibujos para expresarse.',
     audience: 'Primaria baja (6–8)', request: 'Cuadernillo de emociones: reconocerlas, nombrarlas y qué hacer con cada una',
@@ -98,7 +98,7 @@ export const TOPICS: Topic[] = [
     faq: [['¿Sirve para tutoría?', 'Sí, para tutoría, orientación o en casa.'], ['¿Puedo adaptar la edad?', 'Sí, elige el nivel al crearlo.']],
   },
   {
-    slug: 'cuadernillos-de-repaso', cover: 'matematicas-sumas', name: 'Cuadernillos de repaso', title: 'Cuadernillos de repaso para vacaciones',
+    slug: 'cuadernillos-de-repaso', cover: 'juntar-contar', name: 'Cuadernillos de repaso', title: 'Cuadernillos de repaso para vacaciones',
     description: 'Crea cuadernillos de repaso para vacaciones o fin de ciclo con español, matemáticas y ciencias, por grado y listos para imprimir.',
     intro: 'Repasos por grado que mezclan lectura, operaciones y ciencias en fichas cortas, ideales para vacaciones o para empezar el ciclo.',
     audience: 'Primaria alta (9–12)', request: 'Cuadernillo de repaso de vacaciones para cuarto de primaria: lectura, operaciones y ciencias',
@@ -125,7 +125,7 @@ export const TOPICS: Topic[] = [
     faq: [['¿Para qué edad sirve?', 'Escribe la edad en tu pedido y el texto se ajusta a ese lector, de preescolar a secundaria.'], ['¿Puedo ver ejemplos gratis?', 'Sí, en la biblioteca de libros gratis puedes hojear libros completos y descargarlos en PDF.']],
   },
   {
-    slug: 'cuentos-ilustrados-para-ninos', cover: 'lectura-cuentos', name: 'Cuentos ilustrados', title: 'Cuentos ilustrados para niños, hechos a tu medida',
+    slug: 'cuentos-ilustrados-para-ninos', cover: 'karla', name: 'Cuentos ilustrados', title: 'Cuentos ilustrados para niños, hechos a tu medida',
     description: 'Crea cuentos ilustrados para niños sobre cualquier tema: una historia para leer en voz alta, con ilustración en cada página y datos reales dentro de la aventura.',
     intro: 'Cuentos para leer en voz alta con un protagonista que vive una aventura de principio a fin, ilustrados página a página y con datos reales del tema escondidos en la historia.',
     audience: 'Preescolar (3–5 años)', request: 'Un cuento ilustrado para niños de 4 años sobre una gotita de agua que viaja por el ciclo del agua',

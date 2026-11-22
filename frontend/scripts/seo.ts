@@ -2,7 +2,7 @@
 // the comparison pages (/comparar/<slug>) and the home page's meta tags. vercel.json rewrites /material-educativo/<slug> to these files before the SPA fallback.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { PUBLIC_PLANS } from '../src/lib/pricing.ts'
-import { showcaseFrom } from '../src/lib/showcase.ts'
+import { coverPath, showcaseFrom } from '../src/lib/showcase.ts'
 import { COMPARISONS, comparisonHref, type Comparison } from '../src/lib/comparisons.ts'
 import { TOPICS, topicHref, type Topic } from '../src/lib/topics.ts'
 
@@ -10,7 +10,7 @@ const SITE = (process.env.SITE_URL
   ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5173'))
   .replace(/\/$/, '')
 const NAME = 'Jelyx Docs'
-const COVERS = `${(process.env.VITE_SUPABASE_URL ?? 'https://uryxcesvtrkwrtjmszcc.supabase.co').replace(/\/$/, '')}/storage/v1/object/public/covers/showcase`
+const COVERS = `${(process.env.VITE_SUPABASE_URL ?? 'https://uryxcesvtrkwrtjmszcc.supabase.co').replace(/\/$/, '')}/storage/v1/object/public`
 const DIST = new URL('../dist/', import.meta.url)
 const API = (process.env.SEO_API_URL ?? 'https://generador-oktm.onrender.com').replace(/\/$/, '')
 const OG = `${SITE}/og.jpg`
@@ -60,8 +60,8 @@ const FOOTER = `<footer><p><a href="/">${NAME}</a> · <a href="/material-educati
 /** The example covers drifting by, as on the home page: pure CSS, two copies of the row. */
 const carousel = (first?: string) => {
   const row = showcaseFrom(first)
-  const imgs = (hidden: boolean) => row.map(([slug, title]) =>
-    `<img src="${COVERS}/${slug}.webp" alt="${hidden ? '' : esc(`Portada de ejemplo: ${title}`)}"${hidden ? ' aria-hidden="true"' : ''} width="200" height="283" loading="lazy" decoding="async">`).join('')
+  const imgs = (hidden: boolean) => row.map(([path, title]) =>
+    `<img src="${COVERS}/${path}" alt="${hidden ? '' : esc(`Portada de ejemplo: ${title}`)}"${hidden ? ' aria-hidden="true"' : ''} width="200" height="283" loading="lazy" decoding="async">`).join('')
   return `<section class="showcase" aria-label="Portadas de ejemplo"><div class="track">${imgs(false)}${imgs(true)}</div></section>`
 }
 
@@ -92,7 +92,7 @@ function topicPage(t: Topic) {
       { '@type': 'ListItem', position: 2, name: 'Material educativo', item: `${SITE}/material-educativo` },
       { '@type': 'ListItem', position: 3, name: t.name, item: SITE + topicHref(t) }] },
   ]
-  return `<!doctype html><html lang="es"><head>${head(`${t.title} | ${NAME}`, t.description, topicHref(t), ld.map(json).join('\n'), `${COVERS}/${t.cover}.webp`)}</head><body>
+  return `<!doctype html><html lang="es"><head>${head(`${t.title} | ${NAME}`, t.description, topicHref(t), ld.map(json).join('\n'), `${COVERS}/${coverPath(t.cover)}`)}</head><body>
 ${HEADER}<main>
 <nav class="crumbs" aria-label="Ruta"><a href="/material-educativo">Material educativo</a> › ${esc(t.name)}</nav>
 <section class="hero"><p class="eyebrow">${esc(t.name)} · ${esc(t.audience)}</p><h1>${esc(t.title)}</h1><p class="lede">${esc(t.intro)}</p>
@@ -110,7 +110,7 @@ ${CTA(studio(t))}
 </main>${FOOTER}</body></html>`
 }
 
-const topicGrid = (list: Topic[]) => `<ul class="covers">${list.map((t) => `<li><a href="${topicHref(t)}"><img src="${COVERS}/${t.cover}.webp" alt="" width="180" height="240" loading="lazy" decoding="async"><span class="eyebrow">${esc(t.name)}</span><strong>${esc(t.title)}</strong></a></li>`).join('')}</ul>`
+const topicGrid = (list: Topic[]) => `<ul class="covers">${list.map((t) => `<li><a href="${topicHref(t)}"><img src="${COVERS}/${coverPath(t.cover)}" alt="" width="180" height="240" loading="lazy" decoding="async"><span class="eyebrow">${esc(t.name)}</span><strong>${esc(t.title)}</strong></a></li>`).join('')}</ul>`
 
 function hubPage() {
   const title = `Material educativo para imprimir por tema | ${NAME}`
@@ -299,7 +299,7 @@ mkdirSync(new URL('material-educativo/', DIST), { recursive: true })
 writeFileSync(new URL('material-educativo/index.html', DIST), hubPage())
 for (const t of TOPICS) {
   writeFileSync(new URL(`material-educativo/${t.slug}.html`, DIST), topicPage(t))
-  pages.push({ path: topicHref(t), images: [`${COVERS}/${t.cover}.webp`] })
+  pages.push({ path: topicHref(t), images: [`${COVERS}/${coverPath(t.cover)}`] })
 }
 mkdirSync(new URL('comparar/', DIST), { recursive: true })
 writeFileSync(new URL('comparar/index.html', DIST), comparisonsHub())
