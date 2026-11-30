@@ -23,6 +23,14 @@ envVarGroups:
         sync: false
       - key: APP_URL # https://<frontend>; a donde Stripe devuelve al usuario
         sync: false
+      - key: MARKET_URL # https://market.jelyx.app; Checkout y Connect devuelven aquí
+        value: https://market.jelyx.app
+      - key: STRIPE_MARKET_WEBHOOK_SECRET # whsec_ del endpoint /api/market/stripe/webhook (eventos de la plataforma)
+        sync: false
+      - key: STRIPE_CONNECT_WEBHOOK_SECRET # whsec_ del mismo endpoint para eventos de Connect (account.updated)
+        sync: false
+      - key: RESEND_API_KEY # correos de Market (compras y ventas); vacío solo los registra en el log
+        sync: false
 
 services:
   - type: web

@@ -19,6 +19,7 @@ from app.research import Web
 from app.vision import OpenRouterVision
 from app.casting import keep_seeded
 from app.showcase import keep_painted
+from app.market.tasks import keep_working as keep_market
 from app.storage import Storage
 
 log = logging.getLogger("worker")
@@ -73,6 +74,8 @@ async def run(stop: asyncio.Event | None = None) -> None:
     showcase = asyncio.create_task(keep_painted(deps.images, deps.storage)) if deps.images else None
     # The starter characters of the shared library, their model sheets painted once.
     seeding = asyncio.create_task(keep_seeded(engine, deps.images, deps.storage, deps.vision)) if deps.images else None
+    # Jelyx Market's uploads: read one at a time, beside the tomes.
+    market = asyncio.create_task(keep_market(engine, deps.llm, deps.storage, stop))
     last_reap = 0.0
     while not stop.is_set():
         try:
@@ -94,6 +97,7 @@ async def run(stop: asyncio.Event | None = None) -> None:
             log.exception("worker loop error")
             await _sleep_unless(stop, 5)
 
+    market.cancel()
     if showcase:
         showcase.cancel()
     if seeding:

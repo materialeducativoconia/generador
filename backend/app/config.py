@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""  # sk_live_… / sk_test_…; empty disables billing
     stripe_webhook_secret: str = ""  # whsec_…, from scripts/stripe_setup.py
     app_url: str = "http://localhost:5173"  # where Stripe sends the user back
+    # Jelyx Market (market.jelyx.app)
+    market_url: str = "http://localhost:3000"
+    stripe_market_webhook_secret: str = ""  # whsec_ of the Market endpoint (platform events)
+    stripe_connect_webhook_secret: str = ""  # whsec_ of the same endpoint for Connect events (account.updated)
+    market_platform_country: str = "MX"  # the country of our Stripe account; teachers elsewhere get transfers only
+    resend_api_key: str = ""  # Market's mail (purchases, sales); empty only logs it
+    market_mail_from: str = "Jelyx Market <hola@jelyx.app>"
     preview_paint: bool = True  # a preview picture the shared library lacks: painted free (FLUX or the web); False: placeholder
     run_worker: bool = False  # run the job loop inside the API process (Render free plan has no workers)
 
