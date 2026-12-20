@@ -113,7 +113,7 @@ class OpenRouterVision:
         return str(verdict.get("text") or "").strip()[:400], cost
 
     async def _ask(self, image: bytes, prompt: str, max_tokens: int = 800) -> tuple[dict, float | None]:
-        image = await asyncio.to_thread(_for_review, image)
+        image = await asyncio.to_thread(for_review, image)
         url = f"data:{_sniff(image)};base64,{base64.b64encode(image).decode()}"
         content = [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]
         # The reviewer is a reasoning model: left to think, it spent the whole budget and answered nothing
@@ -159,7 +159,7 @@ def _content(payload: dict) -> str:
 REVIEW_PX = 1280  # what the reviewer sees: enough to read a title or spot a sixth finger
 
 
-def _for_review(image: bytes) -> bytes:
+def for_review(image: bytes) -> bytes:
     """A 4K cover or page sent whole is megabytes of base64 the model downsizes anyway: send it at REVIEW_PX."""
     from PIL import Image as Picture
 

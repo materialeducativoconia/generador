@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     deepseek_max_inflight: int = 16
     openrouter_api_key: str = ""
     openrouter_image_model: str = "google/gemini-nano-banana-2.1"
+    openrouter_image_inflight: int = 2  # paintings downloading at once: each 4K answer weighs ~100 MB while read
     openrouter_review_model: str = "qwen/qwen3.7-flash"  # vision model of the image Reviewer
     openrouter_search_model: str = "perplexity/sonar"  # web search with citations, for official programs
     openrouter_tts_model: str = "google/gemini-3.8-flash-tts"  # the marketing videos' voiceover

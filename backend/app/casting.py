@@ -19,6 +19,7 @@ from sqlalchemy import text
 from app.agents import AgentResult, Brief, _json_call
 from app.content import Design
 from app.illustrator import NO_TEXT, normalize_subject, reference_image
+from app.images import in_pixels
 
 log = logging.getLogger("casting")
 
@@ -242,7 +243,7 @@ async def cast_tome(deps, job: dict, series, design: Design | None, brief: Brief
                 continue
             slug = normalize_subject(c["name"]).replace(" ", "-")
             c["sheet_key"], cost = f"characters/{job['series_id']}-{slug}.jpg", cost + spent
-            await deps.storage.upload(c["sheet_key"], await asyncio.to_thread(_jpeg, image.data), "image/jpeg",
+            await deps.storage.upload(c["sheet_key"], await in_pixels(_jpeg, image.data), "image/jpeg",
                                       bucket="images")
     for m in members:
         if m.reuse and not drawn_before(m.name):
@@ -274,7 +275,7 @@ async def cast_tome(deps, job: dict, series, design: Design | None, brief: Brief
         personal = bool(_words(m.name) & said)
         shelf_name = m.archetype[:1].upper() + m.archetype[1:] if personal else m.name
         topics = [t for t in [" ".join(w for w in topic.split() if w not in _words(m.name))] if t] if personal else [topic]
-        await deps.storage.upload(key, await asyncio.to_thread(_jpeg, image.data), "image/jpeg", bucket="images")
+        await deps.storage.upload(key, await in_pixels(_jpeg, image.data), "image/jpeg", bucket="images")
         async with deps.engine.begin() as conn:
             await conn.execute(text(
                 """insert into public.characters (id, name, role, archetype, look, personality, signature, palette,
@@ -389,7 +390,7 @@ async def styled_sheet(deps, row: dict, house: str | None, design: Design | None
         log.warning("restyle of %s failed: %s", row["name"], exc)
         return row["sheet_key"], 0.0
     key = f"characters/{row['id']}-{house}.jpg"
-    await deps.storage.upload(key, await asyncio.to_thread(_jpeg, image.data), "image/jpeg", bucket="images")
+    await deps.storage.upload(key, await in_pixels(_jpeg, image.data), "image/jpeg", bucket="images")
     async with deps.engine.begin() as conn:
         await conn.execute(text(
             """insert into public.character_sheets (character_id, style, sheet_key) values (:id, :st, :k)
@@ -453,7 +454,7 @@ async def make_character(deps, job: dict) -> None:
     image, _ = await paint_sheet(deps.images, getattr(deps, "vision", None), sheet_prompt(m, style, bool(refs)), refs,
                                  m.name)
     key = f"characters/{char_id}.jpg"
-    await deps.storage.upload(key, await asyncio.to_thread(_jpeg, image.data), "image/jpeg", bucket="images")
+    await deps.storage.upload(key, await in_pixels(_jpeg, image.data), "image/jpeg", bucket="images")
     async with deps.engine.begin() as conn:
         await _insert_logs(conn, job, "character", result.attempts)
         await conn.execute(text(
@@ -586,7 +587,7 @@ async def keep_seeded(engine, images, storage, vision=None) -> None:
             continue
         char_id = str(row.id) if row else str(uuid.uuid4())
         key = f"characters/{char_id}.jpg"
-        await storage.upload(key, await asyncio.to_thread(_jpeg, image.data), "image/jpeg", bucket="images")
+        await storage.upload(key, await in_pixels(_jpeg, image.data), "image/jpeg", bucket="images")
         async with engine.begin() as conn:
             await conn.execute(text(
                 """insert into public.characters (id, name, role, archetype, look, personality, signature, palette,
@@ -642,7 +643,7 @@ async def complete_sheets(deps, series_id, design: Design | None) -> tuple[list[
                 continue
             c, (image, spent) = cast[i], done
             key = f"characters/{series_id}-{i}.jpg"
-            await deps.storage.upload(key, await asyncio.to_thread(_jpeg, image.data), "image/jpeg", bucket="images")
+            await deps.storage.upload(key, await in_pixels(_jpeg, image.data), "image/jpeg", bucket="images")
             c["sheet_key"], cost = key, cost + spent
         await conn.execute(text('update public.series set "cast" = cast(:c as jsonb) where id = :s'),
                            {"s": series_id, "c": json.dumps(cast)})

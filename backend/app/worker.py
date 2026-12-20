@@ -38,7 +38,8 @@ async def run(stop: asyncio.Event | None = None) -> None:
         llm=DeepSeek(settings.deepseek_api_key, settings.deepseek_model, settings.deepseek_rpm,
                      settings.deepseek_max_inflight),
         storage=Storage(settings.supabase_url, settings.supabase_service_role_key),
-        images=OpenRouterImages(settings.openrouter_api_key, settings.openrouter_image_model)
+        images=OpenRouterImages(settings.openrouter_api_key, settings.openrouter_image_model,
+                         max_inflight=settings.openrouter_image_inflight)
         if settings.openrouter_api_key else None,
         vision=OpenRouterVision(settings.openrouter_api_key, settings.openrouter_review_model)
         if settings.openrouter_api_key else None,

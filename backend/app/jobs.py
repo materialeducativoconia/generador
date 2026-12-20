@@ -37,7 +37,8 @@ from app.references import find_covers
 from app.research import cited_documents
 from app.styles import contact_sheet, read_spec, sample_pages, theme_from_spec
 from app.themes import FONT_MOOD
-from app.vision import Review
+from app.images import in_pixels
+from app.vision import Review, for_review
 
 log = logging.getLogger("worker")
 
@@ -671,7 +672,7 @@ async def _cover(deps: Deps, job: dict) -> None:
     log.info("cover %s timings: %s (%d paintings, %d characters)", job["series_id"],
              ", ".join(f"{name} {t - marks[i][1]:.0f}s" for i, (name, t) in enumerate(marks[1:])), paintings, len(cast))
     key = f"{job['user_id']}/{job['series_id']}/{job['id']}.jpg"
-    await deps.storage.upload(key, await asyncio.to_thread(_cover_file, image.data, design), "image/jpeg",
+    await deps.storage.upload(key, await in_pixels(_cover_file, image.data, design), "image/jpeg",
                               bucket="covers")
     prior = _json(series["cover"]) or {}  # "Otra portada" adds up: the tome paid for every cover it painted
     spent = (prior.get("spent_usd") or prior.get("cost_usd") or 0) + spent_paint + review_usd + cast_usd
@@ -700,7 +701,7 @@ async def _plate_images(deps: Deps, series_id, limit: int) -> list[bytes]:
     out = []
     for key in keys:
         try:
-            out.append(await asyncio.to_thread(reference_image, await deps.storage.download(key, bucket="images"), 1024))
+            out.append(await in_pixels(reference_image, await deps.storage.download(key, bucket="images"), 1024))
         except Exception:  # a reference less, never a failed cover
             log.warning("plate %s unavailable for the cover", key)
     return out
@@ -711,6 +712,14 @@ def _cover_file(data: bytes, design: Design) -> bytes:
     if design.house_style in BY_KEY:
         return finish(data, BY_KEY[design.house_style], quality=92)
     return cover_jpeg(data)
+
+
+def _cut_sheet(data: bytes, sheet, design: Design | None) -> tuple[list[tuple[bytes, str]], bytes]:
+    """A painted sheet cut into its finished panels, plus the small copy the Reviewer looks at."""
+    kind = sheet.requests[0].kind
+    panels = [_finished(prepare_image(p, kind), kind, design)
+              for p in slice_sheet(data, sheet.cols, sheet.rows)[:len(sheet.requests)]]
+    return panels, for_review(data)
 
 
 def _finished(panel: tuple[bytes, str], kind: str, design: Design | None) -> tuple[bytes, str]:
@@ -969,7 +978,7 @@ async def _illustration(deps: Deps, job: dict) -> None:
     references = []
     if series["cover_key"]:
         try:
-            references = [reference_image(await deps.storage.download(series["cover_key"]))]
+            references = [await in_pixels(reference_image, await deps.storage.download(series["cover_key"]))]
         except Exception:  # the cover is a style anchor, not a requirement
             log.warning("cover %s unavailable as reference", series["cover_key"])
     from app.casting import cast_sheets, complete_sheets  # casting imports this module
@@ -997,9 +1006,9 @@ async def _illustration(deps: Deps, job: dict) -> None:
                                                references + (house if colour else []),
                                                aspect_ratio=sheet.aspect,
                                                resolution="1K" if preview else sheet.resolution)
-            panels = [_finished(prepare_image(p, sheet.requests[0].kind), sheet.requests[0].kind, design) for p in
-                      slice_sheet(image.data, sheet.cols, sheet.rows)[:len(sheet.requests)]]
-            reviews = await _review_sheet(deps, image.data, panels, sheet)
+            panels, seen = await in_pixels(_cut_sheet, image.data, sheet, design)
+            image = replace(image, data=b"")  # only its model and cost are needed from here: free the 4K painting
+            reviews = await _review_sheet(deps, seen, panels, sheet)
             last_round = round_ == 1
             for r, (data, media_type), review in zip(sheet.requests, panels, reviews):
                 if review.ok or last_round:

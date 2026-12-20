@@ -43,7 +43,8 @@ def create_app(engine: AsyncEngine | None = None, verifier: TokenVerifier | None
     app.state.stripe = stripe or (StripeGateway(settings.stripe_secret_key, settings.stripe_webhook_secret,
                                                 settings.app_url)
                                   if settings and settings.stripe_secret_key else None)
-    app.state.images = (OpenRouterImages(settings.openrouter_api_key, settings.openrouter_image_model)
+    app.state.images = (OpenRouterImages(settings.openrouter_api_key, settings.openrouter_image_model,
+                         max_inflight=settings.openrouter_image_inflight)
                         if settings and settings.openrouter_api_key else None)
     app.state.coder = (SceneCoder(settings.openrouter_api_key,
                                   [m.strip() for m in settings.openrouter_scene_models.split(",") if m.strip()])
