@@ -138,3 +138,18 @@ def test_cover_image_and_palette_go_on_the_pdf_cover():
     assert 'class="cover-art"' in html and "data:image/png;base64," in html and "#1E3A5F" in html
     assert pages == 1
     assert PdfReader(io.BytesIO(pdf)).pages[0].images
+
+
+def test_the_picture_is_cut_out_of_the_answer_without_parsing_it_as_json():
+    import base64
+
+    from app.images import _split_image
+
+    png = b"\x89PNG" + bytes(range(256)) * 50
+    b64 = base64.b64encode(png).decode()
+    data, payload = _split_image(json.dumps({"data": [{"b64_json": b64, "media_type": "image/png"}],
+                                             "usage": {"cost": 0.04}}).encode())
+    assert data == png and payload["usage"]["cost"] == 0.04 and payload["data"][0]["media_type"] == "image/png"
+    escaped = json.dumps({"data": [{"b64_json": b64.replace("/", "\\/")}]}).encode().replace(b"\\\\/", b"\\/")
+    assert _split_image(escaped)[0] == png
+    assert _split_image(b'{"data": []}')[0] is None

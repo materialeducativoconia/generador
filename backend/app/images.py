@@ -23,7 +23,7 @@ class GeneratedImage:
 
 class OpenRouterImages:
     def __init__(self, api_key: str, model: str, *, timeout: float = 180,
-                 transport: httpx.AsyncBaseTransport | None = None, max_inflight: int = 2):
+                 transport: httpx.AsyncBaseTransport | None = None, max_inflight: int = 1):
         self.api_key, self.model, self.timeout, self.transport = api_key, model, timeout, transport
         # A 4K answer is ~20 MB of base64 inside json, held several times while it is read: a dozen sheets
         # painted at once ran the worker out of memory. The rest wait their turn here.
@@ -56,15 +56,34 @@ class OpenRouterImages:
                                 float(response.headers.get("retry-after", 0)) or None)
         if response.status_code >= 400:
             raise UpstreamError("upstream_unavailable", f"OpenRouter respondió {response.status_code}.")
-        payload = json.loads(response.content)  # from the bytes: response.json() first copies them into a str
+        data, payload = _split_image(response.content)
         del response
         images = payload.get("data") or []
-        if not images or not images[0].get("b64_json"):
+        if data is None:
             raise UpstreamError("upstream_unavailable", "OpenRouter no devolvió ninguna imagen.")
-        media_type, cost = images[0].get("media_type"), (payload.get("usage") or {}).get("cost")
-        data = base64.b64decode(images[0].pop("b64_json"))
-        del payload, images
-        return GeneratedImage(data=data, media_type=media_type or _sniff(data), model=self.model, cost_usd=cost)
+        media_type = images[0].get("media_type") if images and isinstance(images[0], dict) else None
+        return GeneratedImage(data=data, media_type=media_type or _sniff(data), model=self.model,
+                              cost_usd=(payload.get("usage") or {}).get("cost"))
+
+
+_B64_KEY = b'"b64_json"'
+
+
+def _split_image(body: bytes) -> tuple[bytes | None, dict]:
+    """The picture and the rest of the answer. A 4K picture is ~40 MB of base64: parsed as json it would be held
+    as bytes, then as a str, then decoded; cut out of the bytes it is decoded straight away (one copy less)."""
+    at = body.find(_B64_KEY)
+    if at < 0:
+        return None, json.loads(body)
+    start = body.index(b'"', body.index(b":", at + len(_B64_KEY))) + 1
+    end = body.index(b'"', start)  # base64 has no quotes nor escapes
+    try:
+        data = base64.b64decode(memoryview(body)[start:end], validate=True) if end > start else None
+    except ValueError:  # escaped slashes or anything unusual: the plain way
+        payload = json.loads(body)
+        b64 = ((payload.get("data") or [{}])[0] or {}).get("b64_json")
+        return (base64.b64decode(b64) if b64 else None), payload
+    return data, json.loads(body[:start] + body[end:])
 
 
 T = TypeVar("T")
