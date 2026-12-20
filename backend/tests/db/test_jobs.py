@@ -134,6 +134,18 @@ async def test_stale_running_jobs_are_reaped(raw_db, google_user, client, key, e
     assert await raw_db.fetchval("select status from public.generation_jobs where series_id = $1", sid) == "queued"
 
 
+async def test_a_stale_job_on_its_last_attempt_fails_instead_of_looping(raw_db, google_user, client, key, engine):
+    user = await google_user()
+    sid = await new_tome(client, key, user)
+    await raw_db.execute("update public.generation_jobs set status = 'running', attempts = max_attempts,"
+                         " locked_at = now() - interval '1 hour' where series_id = $1", sid)
+
+    assert await reap_stale_jobs(engine, lease_seconds=600) >= 1
+    row = await raw_db.fetchrow("select status, error from public.generation_jobs where series_id = $1", sid)
+    assert row["status"] == "failed"
+    assert json.loads(row["error"])["code"] == "worker_died"
+
+
 async def test_a_long_job_keeps_its_lease_and_is_not_run_twice(raw_db, google_user, client, key, engine):
     user = await google_user()
     sid = await new_tome(client, key, user)

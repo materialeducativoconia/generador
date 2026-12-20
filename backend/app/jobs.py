@@ -82,13 +82,27 @@ async def claim_job(engine: AsyncEngine, worker_id: str) -> dict | None:
 
 
 async def reap_stale_jobs(engine: AsyncEngine, lease_seconds: int = 600) -> int:
-    """A worker that died mid-job leaves it `running`; give it back to the queue."""
+    """A worker that died mid-job leaves it `running`; give it back to the queue. A job that already spent its
+    attempts fails instead: one that kills the worker (out of memory) would otherwise restart it forever."""
     async with engine.begin() as conn:
         result = await conn.execute(text(
             """update public.generation_jobs set status = 'queued', locked_at = null, locked_by = null
-                where status = 'running' and locked_at < now() - make_interval(secs => :lease)"""
+                where status = 'running' and attempts < max_attempts
+                  and locked_at < now() - make_interval(secs => :lease)"""
         ), {"lease": lease_seconds})
-    return result.rowcount
+        spent = (await conn.execute(text(
+            """select id, user_id, series_id, lesson_id, kind, payload, attempts, max_attempts
+                 from public.generation_jobs
+                where status = 'running' and attempts >= max_attempts
+                  and locked_at < now() - make_interval(secs => :lease)
+                for update skip locked"""
+        ), {"lease": lease_seconds})).mappings().all()
+    for row in spent:
+        job = dict(row)
+        job["payload"] = json.loads(job["payload"]) if isinstance(job["payload"], str) else job["payload"]
+        log.error("job %s (%s) died with its worker on its last attempt; failing it", job["id"], job["kind"])
+        await _fail(engine, job, "worker_died", "El trabajo se interrumpió varias veces; inténtalo de nuevo.")
+    return result.rowcount + len(spent)
 
 
 async def heartbeat(engine: AsyncEngine, job_id, every: float = 60) -> None:
