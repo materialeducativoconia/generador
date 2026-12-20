@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import ctypes
 import json
 import weakref
 from collections.abc import Callable
@@ -90,13 +91,34 @@ T = TypeVar("T")
 _PIXEL_SLOTS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
 
 
-async def in_pixels(fn: Callable[..., T], *args) -> T:
-    """Pillow work on a painted picture (a 4K page is ~50 MB once decoded, more while it is cut and finished), off
-    the event loop so the job's heartbeat keeps beating, and one picture at a time so they never pile up in memory."""
+def pixel_slot() -> asyncio.Semaphore:
+    """One heavy picture or PDF at a time in this process (the instance has 512 MB): a 4K painting is ~50 MB once
+    decoded and more while it is cut and finished; WeasyPrint laying out an illustrated tome takes more still."""
     loop = asyncio.get_running_loop()
-    slot = _PIXEL_SLOTS.setdefault(loop, asyncio.Semaphore(1))
-    async with slot:
-        return await asyncio.to_thread(fn, *args)
+    return _PIXEL_SLOTS.setdefault(loop, asyncio.Semaphore(1))
+
+
+def trim_memory() -> None:
+    """Gives freed heap back to the system. Pillow and WeasyPrint free big blocks in worker threads, and glibc keeps
+    them in its arenas: without this the process only grows, until a painting tips it over its memory limit."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):  # not glibc (macOS, musl): nothing to trim
+        pass
+
+
+def _then_trim(fn: Callable[..., T], *args) -> T:
+    try:
+        return fn(*args)
+    finally:
+        trim_memory()
+
+
+async def in_pixels(fn: Callable[..., T], *args) -> T:
+    """Pillow work on a painted picture, off the event loop so the job's heartbeat keeps beating, and one at a time
+    (see pixel_slot) so they never pile up in memory."""
+    async with pixel_slot():
+        return await asyncio.to_thread(_then_trim, fn, *args)
 
 
 def _sniff(data: bytes) -> str:

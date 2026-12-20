@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.curriculum import reliable
 from app.content import Design, SectionContent, block_assets
 from app.illustrator import ink_saver, vectorize
+from app.images import pixel_slot, trim_memory
 from app.printing import preflight
 from app.render import Tome, TomeSection, render_checked, render_cover_wrap
 from app.stamp import sample_watermark
@@ -119,20 +120,27 @@ async def run_export(deps, job: dict) -> None:
     if options.get("format") == "docx":
         await _finish_docx(deps, job, export_id, tome, paper, options.get("include_answer_key", True))
         return
-    # WeasyPrint is CPU-bound; keep the event loop free for the other jobs in flight.
-    pdf, pages, layout = await asyncio.wait_for(
-        asyncio.to_thread(render_checked, tome, paper=paper, include_answer_key=options.get("include_answer_key", True),
-                          print_edition=print_edition),
-        timeout=240,  # up to three layout passes on a slow CPU
-    )
+    # WeasyPrint is CPU-bound; keep the event loop free for the other jobs in flight. It takes the pixel slot: an
+    # illustrated tome laid out while a painting is cut ran the instance out of memory.
+    async with pixel_slot():
+        try:
+            pdf, pages, layout = await asyncio.wait_for(
+                asyncio.to_thread(render_checked, tome, paper=paper,
+                                  include_answer_key=options.get("include_answer_key", True),
+                                  print_edition=print_edition),
+                timeout=240,  # up to three layout passes on a slow CPU
+            )
+        finally:
+            await asyncio.to_thread(trim_memory)
     if job["payload"].get("sample"):  # a visitor's free preview
         pdf = await asyncio.to_thread(sample_watermark, pdf)
     base = f"{job['user_id']}/{job['series_id']}/{export_id}"
     storage_key, cover_key = f"{base}.pdf", None
     await deps.storage.upload(storage_key, pdf)
     if print_edition:  # the printer takes the cover as its own file, sized by the page count
-        wrap, _ = await asyncio.wait_for(asyncio.to_thread(render_cover_wrap, tome, paper=paper, pages=pages),
-                                         timeout=60)
+        async with pixel_slot():
+            wrap, _ = await asyncio.wait_for(asyncio.to_thread(render_cover_wrap, tome, paper=paper, pages=pages),
+                                             timeout=60)
         cover_key = f"{base}-cover.pdf"
         await deps.storage.upload(cover_key, wrap)
     report = preflight(tome, paper=paper, print_edition=print_edition, pages=pages, layout=layout)
