@@ -1194,7 +1194,8 @@ async def _rewrite_text(deps: Deps, job: dict) -> None:
              for c in contents.values() for b in c.get("blocks", []) if b.get("size") == "plate"]
     try:
         result = await rewriter(deps.llm, _brief(series, None), series["title"] or series["topic"], pages,
-                                job["payload"]["changes"], _json(series["cast"]))
+                                job["payload"]["changes"], _json(series["cast"]),
+                                (_json(series["plan"]) or {}).get("teaches", ""))
     except Exception as exc:
         retry = isinstance(exc, UpstreamError) and job["attempts"] < job["max_attempts"]
         if not retry and not isinstance(exc, UpstreamAuthError):

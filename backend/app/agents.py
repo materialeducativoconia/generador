@@ -22,7 +22,7 @@ from app.llm import LLM, Completion
 
 T = TypeVar("T", bound=BaseModel)
 
-PROMPT_VERSION = {"architect": "architect@8", "writer": "writer@13", "editor": "editor@3", "cover": "cover@6", "designer": "designer@4", "art": "art@5", "casting": "casting@2", "character": "character@1", "research": "research@4", "facts": "facts@1", "program": "program@2", "program_review": "program_review@1", "brand": "brand@1", "identity": "identity@1", "narrator": "narrator@6", "rewriter": "rewriter@1", "picture_match": "picture_match@1"}
+PROMPT_VERSION = {"architect": "architect@8", "writer": "writer@13", "editor": "editor@3", "cover": "cover@6", "designer": "designer@4", "art": "art@5", "casting": "casting@2", "character": "character@1", "research": "research@4", "facts": "facts@1", "program": "program@2", "program_review": "program_review@1", "brand": "brand@1", "identity": "identity@1", "narrator": "narrator@6", "rewriter": "rewriter@2", "picture_match": "picture_match@1"}
 
 
 @dataclass
@@ -566,19 +566,29 @@ Reglas:
 - Los datos reales siguen siendo exactos; no inventes cifras.
 - Devuelve los mismos campos que trae cada página (si una página no trae "question", no la agregues) y el mismo id.
 - Mismo idioma; nada de instrucciones para el adulto («lee en voz alta», «muestra la imagen»).
+- Cada página es UNA idea con sentido, como la explicaría un buen maestro: la answer contesta exactamente su
+  question, y las notes y el find tratan de esa misma idea y de algo que se ve en la escena.
+- Si el tomo enseña un idioma (se indica abajo), cada página enseña palabras o frases de ese idioma y no datos del
+  tema de ambientación: question y find primero en ese idioma y luego su significado en español, separados por
+  « · » («What color is Dino? · ¿De qué color es Dino?»); la answer, en español y como un maestro, dice qué
+  significan las palabras nuevas (en **negrita**), cuándo se usan y la frase modelo para repetir, y si ayuda a un
+  adulto que no sabe el idioma, cómo suena entre corchetes ([iélou]); cada note es una palabra de la escena con su
+  significado («**tail** — cola»).
 
 Responde SOLO con json: {"pages": [{"id": "…", "narration": "…", "question": "…", "answer": "…", "notes": ["…"],
 "find": "…"}]} con solo los campos que traía cada página."""
 
 
 async def rewriter(llm: LLM, brief: Brief, title: str, pages: list[dict], changes: str,
-                   cast: list[dict] | None = None) -> AgentResult[Rewrite]:
+                   cast: list[dict] | None = None, teaches: str = "") -> AgentResult[Rewrite]:
     """The words of an illustrated book rewritten over the pictures it has: nothing is painted again."""
     people = ("\nPersonajes dibujados: " + "; ".join(f"{c['name']} ({c.get('archetype') or ''})" for c in cast)
               if cast else "")
     messages = [
         {"role": "system", "content": REWRITER_SYSTEM},
-        {"role": "user", "content": f"{brief.describe()}\n\nTítulo: {title}{people}\nCambios que pide el usuario: "
+        {"role": "user", "content": f"{brief.describe()}\n\nTítulo: {title}{people}\n"
+                                    + (f"Este tomo enseña {teaches}.\n" if teaches else "") +
+                                    "Cambios que pide el usuario: "
                                     f"{changes}\n\nPáginas (escena pintada y texto actual):\n"
                                     f"{json.dumps(pages, ensure_ascii=False)}"},
     ]
