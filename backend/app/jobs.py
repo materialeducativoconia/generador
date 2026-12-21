@@ -1190,8 +1190,9 @@ async def _rewrite_text(deps: Deps, job: dict) -> None:
             "select id, content_json from public.lessons where series_id = :s order by position"),
             {"s": job["series_id"]})).mappings().all()
     contents = {row["id"]: _json(row["content_json"]) or {"blocks": []} for row in lessons}
-    pages = [{"id": b["id"], "escena": b.get("subject", ""), **{f: b[f] for f in TEXT_FIELDS if b.get(f)}}
-             for c in contents.values() for b in c.get("blocks", []) if b.get("size") == "plate"]
+    # Block ids repeat across sections (each starts at b1): a page is known by its section and its block.
+    pages = [{"id": f"{n}:{b['id']}", "escena": b.get("subject", ""), **{f: b[f] for f in TEXT_FIELDS if b.get(f)}}
+             for n, c in enumerate(contents.values(), 1) for b in c.get("blocks", []) if b.get("size") == "plate"]
     try:
         result = await rewriter(deps.llm, _brief(series, None), series["title"] or series["topic"], pages,
                                 job["payload"]["changes"], _json(series["cast"]),
@@ -1206,9 +1207,9 @@ async def _rewrite_text(deps: Deps, job: dict) -> None:
                                    {"s": job["series_id"]})
         raise
     new = {p.id: p for p in result.value.pages}
-    for content in contents.values():
+    for n, content in enumerate(contents.values(), 1):
         for b in content.get("blocks", []):
-            page = new.get(b.get("id"))
+            page = new.get(f"{n}:{b.get('id')}")
             if page is None:
                 continue
             for f in TEXT_FIELDS:  # only the fields the page had: a story page doesn't turn into a quiz
