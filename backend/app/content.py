@@ -554,6 +554,7 @@ class Outline(BaseModel):
     style_notes: Annotated[str, Field(max_length=1000)] = ""
     known_letters: list[Syllable] = Field(default_factory=list, max_length=30)  # literacy: known before the tome
     audience: Annotated[str, Field(max_length=80)] = ""  # the readers, read from the request when none was given
+    teaches: Annotated[str, Field(max_length=40)] = ""  # a language-learning tome: the language it teaches ("inglés")
     sections: list[OutlineSection] = Field(min_length=1, max_length=20)
 
     @field_validator("title")

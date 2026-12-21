@@ -22,7 +22,7 @@ from app.llm import LLM, Completion
 
 T = TypeVar("T", bound=BaseModel)
 
-PROMPT_VERSION = {"architect": "architect@7", "writer": "writer@12", "editor": "editor@2", "cover": "cover@6", "designer": "designer@4", "art": "art@5", "casting": "casting@2", "character": "character@1", "research": "research@3", "facts": "facts@1", "program": "program@2", "program_review": "program_review@1", "brand": "brand@1", "identity": "identity@1", "narrator": "narrator@5", "rewriter": "rewriter@1", "picture_match": "picture_match@1"}
+PROMPT_VERSION = {"architect": "architect@8", "writer": "writer@13", "editor": "editor@3", "cover": "cover@6", "designer": "designer@4", "art": "art@5", "casting": "casting@2", "character": "character@1", "research": "research@4", "facts": "facts@1", "program": "program@2", "program_review": "program_review@1", "brand": "brand@1", "identity": "identity@1", "narrator": "narrator@6", "rewriter": "rewriter@1", "picture_match": "picture_match@1"}
 
 
 @dataclass
@@ -128,11 +128,19 @@ contenidos y su orden (adaptados a la extensión pedida) y no añade temas ajeno
    cuentan como una), en un orden que permita formar palabras pronto (vocales; m, p, s, l, t, d, n…), y
    "known_letters" son las que el niño ya sabe al abrir el tomo (por ejemplo las vocales si el tomo empieza en
    la m). Para cualquier otro tomo deja ambas listas vacías.
+5. Si el tomo es para aprender otro idioma (inglés, francés…), pon en "teaches" ese idioma («inglés») y diséñalo
+   como un maestro de idiomas para ese público: cada sección es un tema del idioma (saludos, colores, números,
+   la familia, el cuerpo, la comida, acciones…), de lo más útil y fácil a lo más difícil, y sus key_points son las
+   palabras o frases que enseña, cada una con su significado («red — rojo», «How are you? — ¿Cómo estás?»; de 4 a
+   8 por sección, que un niño de esa edad pueda decir). El tema que pide el usuario (dinosaurios, el espacio…) es
+   la ambientación y el personaje guía, no lo que se enseña: nada de datos de dinosaurios. El título del tomo y
+   el de cada sección van primero en el idioma que se aprende y luego su significado en español, separados por
+   « · » («Colors · Los colores»). En cualquier otro tomo deja "teaches" vacío.
 
 Responde SOLO con un objeto json con esta forma:
 {"title": "…", "genre": "picture_book|story_book|coloring_book|worksheets|tutorial|lesson_series", "style_notes": "tono y estilo visual",
  "audience": "el público, p. ej. «Preescolar (3–5 años)», «Primaria baja (6–8)», «Primaria alta (9–12)», «Secundaria» o «Adultos principiantes»",
- "known_letters": [], "sections": [{"title": "…", "objectives": ["…"], "key_points": ["…"], "letters": [], "pages": 2}]}"""
+ "known_letters": [], "teaches": "", "sections": [{"title": "…", "objectives": ["…"], "key_points": ["…"], "letters": [], "pages": 2}]}"""
 
 WRITER_SYSTEM = """Eres el Redactor de un generador de material educativo imprimible. Escribes UNA sección del tomo
 como una lista de bloques de página. No escribas HTML ni Markdown: solo **negrita** y *cursiva* dentro del texto.
@@ -172,6 +180,11 @@ Catálogo de bloques (usa solo estos "type"):
   flecha), y carteles, pantallas y listas llevan dibujos; las palabras van en question, answer y notes.
   subject describe una escena rica y detallada que muestra la respuesta, con el sujeto principal al centro
   (máximo 500 caracteres).
+  Una lámina es UNA idea, explicada como lo haría un buen maestro: la question es lo que un niño preguntaría, la
+  answer la contesta de verdad (qué es, por qué o cómo, con un ejemplo que el niño conoce), las notes amplían esa
+  misma idea con algo que se ve en la escena, y find busca algo de la escena relacionado con ella. Nunca una
+  respuesta que contesta otra cosa, ni notas o retos de otro tema. Lee la lámina completa: si un niño no entiende
+  qué aprendió, rehazla.
   inset? (opcional): un diagrama exacto que el código dibuja sobre la lámina, en un recuadro abajo. Úsalo cuando
   la respuesta depende de un dato que una pintura suele equivocar: orden o tamaño (sizes), fases (phases), un
   ciclo o proceso (cycle), fechas (timeline), cantidades (bar_chart). Lleva su propio id. Con inset, el subject
@@ -265,6 +278,17 @@ Reglas según el género:
   solo tienen que contener su sílaba.
 - tutorial: explica paso a paso; usa keyboard, table, callout tip, activity y exercises de práctica.
 - lesson_series: introducción, explicación, ejemplos, una activity y al menos 3 exercise con answer.
+Aprender un idioma (si se te indica que el tomo enseña uno): se enseña el idioma, no el tema de ambientación.
+- Todo lo que el niño aprende va primero en ese idioma y luego su significado en español: heading, question y
+  find como «What color is Dino? · ¿De qué color es Dino?»; las palabras nuevas en **negrita**.
+- answer: en español y como un maestro, dice qué significan las palabras en inglés y cuándo se usan, con la frase
+  modelo para repetir («Se dice **red**: rojo. Dino es red. Repite: *Dino is red!*»). Si ayuda a un adulto que no
+  sabe inglés, añade cómo suena entre corchetes, escrito como se lee en español ([red], [iélou]).
+- notes: vocabulario de la escena, una palabra o frase por nota con su significado («**tail** — cola»).
+- Ejercicios, fichas y actividades practican esas palabras (unir palabra y dibujo, completar, elegir la
+  correcta); los títulos de ficha también en inglés · español.
+- Nada de datos del tema de ambientación (ni cifras de dinosaurios ni «¿Sabías que…?» de ciencia): cada página
+  enseña palabras o frases del idioma. No mezcles en una misma frase inglés y español sin decir qué significa.
 Según el tema: música → staff y keyboard; historia → timeline; ciencias → cycle y bar_chart; matemáticas →
 number_line, fraction, clock, counting y picture_math (también dentro de fichas y ejercicios).
 Cada bloque lleva un "id" único ("b1", "b2", …). Los ejercicios llevan "answer" (va al solucionario).
@@ -340,6 +364,9 @@ async def writer(llm: LLM, brief: Brief, outline: Outline, position: int) -> Age
                f"Letras permitidas (el niño ya las conoce): {', '.join(sorted(allowed))}") if allowed else ""
     picture_book = outline.genre == "picture_book"
     story = outline.genre == "story_book"
+    if outline.teaches:
+        letters += (f"\nEste tomo enseña {outline.teaches}: sigue las reglas de «Aprender un idioma» (primero en "
+                    f"{outline.teaches}, luego su significado en español; se enseña el idioma, no la ambientación).")
     if section.pages:
         letters += (f"\nExtensión: esta sección debe llenar unas {section.pages} páginas impresas, ni más ni menos " + (
             "(una lámina image size \"plate\" con narration por página; sin page_break)" if story else
@@ -410,6 +437,9 @@ Cómo es un buen cuento:
 - Usa solo los datos del tema que pide el usuario y en su sentido: descarta los que hablan de otra cosa con la
   misma palabra (otra acepción, mitología, obras, autores, historia), aunque vengan en la lista.
 - Nunca instrucciones para el adulto («lee en voz alta», «muestra la imagen», «pregunta al niño»).
+- Si el pedido es para aprender otro idioma, el cuento enseña ese idioma: los personajes dicen en él las palabras
+  y frases del tema (en **negrita**) y la narración dice enseguida qué significan («—**Hello!** —dijo Dino. Así
+  se dice hola en inglés.»). La página «¿Sabías que…?» repasa esas palabras con su significado, no datos de ciencia.
 - Extensión por página según la edad: preescolar 1 o 2 frases cortas (máx. 25 palabras); primaria baja 2 o 3
   frases; primaria alta hasta 4.
 - "scene" describe para el ilustrador el momento exacto de esa página: quién aparece, qué hace, dónde, su
@@ -589,6 +619,12 @@ su reto; ese es el formato: no pidas instrucciones, actividades, más láminas n
 que las notas no contradigan la respuesta, que la respuesta use las mismas palabras que la escena, y que find
 pregunte por algo que el subject pide pintar (nada de contar lo que el subject no fija). Tras dos puntos va
 minúscula («Observa y encuentra: ¿dónde…?» es correcto).
+6. Que tenga sentido, como lo explicaría un maestro: cada lámina o bloque es UNA idea; la answer contesta
+   exactamente su question (no otra cosa), las notes y el find tratan de esa misma idea, y nada queda suelto ni
+   confuso. Si no tiene sentido, reescribe question, answer, notes o find para que lo tenga.
+7. Si el tomo enseña un idioma: lo que se aprende va primero en ese idioma y luego su significado en español
+   («Colors · Los colores», «**red** — rojo»); revisa que las traducciones sean correctas y que cada página
+   enseñe palabras o frases del idioma, no datos del tema de ambientación. Corrige lo que no cumpla.
 Mantén **negrita** y *cursiva*. No cambies ids, tipos de bloque ni datos de diagramas.
 
 Responde solo con json:
@@ -605,6 +641,7 @@ async def editor(llm: LLM, brief: Brief, outline: Outline, position: int,
     messages = [
         {"role": "system", "content": EDITOR_SYSTEM},
         {"role": "user", "content": f"{brief.describe()}\n\nTomo: {outline.title} ({outline.genre})\n"
+                                    + (f"Enseña el idioma: {outline.teaches}\n" if outline.teaches else "") +
                                     f"Sección {position}: {section.title}\n"
                                     f"Objetivos: {'; '.join(section.objectives)}\n\n"
                                     f"Bloques:\n{content.model_dump_json(exclude_none=True)}"},
@@ -906,7 +943,10 @@ async def art_director(llm: LLM, brief: Brief, title: str, design: Design | None
 
 RESEARCH_SYSTEM = """Decides si un tomo educativo necesita fuentes. Hacen falta cuando el contenido afirma datos
 comprobables: ciencias, historia, geografía, biología, salud, tecnología, biografías. No hacen falta para libros
-de colorear, caligrafía, métodos prácticos (música, manualidades) o juegos de lógica.
+de colorear, caligrafía, métodos prácticos (música, manualidades) o juegos de lógica, ni para aprender un idioma
+(un libro para aprender inglés con dinosaurios enseña inglés: los dinosaurios son la ambientación y no se buscan;
+sus program_queries buscan qué vocabulario y frases se enseñan a esa edad, p. ej. "inglés preescolar vocabulario
+básico programa").
 
 Además, para casi todo material educativo (lectoescritura, matemáticas, ciencias, un método de un instrumento…)
 conviene basarse en un programa oficial o un método probado: escribe en "program_queries" de 1 a 3 búsquedas web

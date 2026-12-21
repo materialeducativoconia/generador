@@ -217,7 +217,8 @@ async def _outline(deps: Deps, job: dict) -> None:
                       status = 'outline_ready', version = version + 1 where id = :s"""
         ), {"s": job["series_id"], "t": outline.title, "g": outline.genre, "n": len(outline.sections),
             "plan": json.dumps({"genre": outline.genre, "style_notes": outline.style_notes,
-                                "known_letters": outline.known_letters, "brand_characters": brief.brand_characters})})
+                                "known_letters": outline.known_letters, "teaches": outline.teaches,
+                                "brand_characters": brief.brand_characters})})
         # The free preview is the real tome (up to 4 pages), its cover and pictures painted by the premium Illustrator
         # at our cost (the PDF downloads with «MUESTRA» across it). Its sections are written once the cover job has
         # cast the characters, so the story is theirs and the cover shows who the pages show. Only the first outline
@@ -386,6 +387,7 @@ async def _lesson(deps: Deps, job: dict) -> None:
         genre=series["genre"] or "lesson_series",
         style_notes=plan.get("style_notes", ""),
         known_letters=plan.get("known_letters", []),
+        teaches=plan.get("teaches", ""),
         sections=[OutlineSection(title=lesson["title"], objectives=_json(lesson["objectives"]),
                                  key_points=_json(lesson["key_points"]), letters=_json(lesson["letters"]) or [],
                                  pages=lesson["pages"])

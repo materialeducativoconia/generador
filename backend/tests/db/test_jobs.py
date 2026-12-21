@@ -68,7 +68,7 @@ async def test_architect_job_turns_the_outline_into_sections(raw_db, google_user
     titles = await raw_db.fetch("select title from public.lessons where series_id = $1 order by position", sid)
     assert [r["title"] for r in titles] == ["Postura", "Do", "Melodía"]
     log = await raw_db.fetchrow("select outcome, prompt_version from public.generation_logs where series_id = $1", sid)
-    assert dict(log) == {"outcome": "ok", "prompt_version": "architect@7"}
+    assert dict(log) == {"outcome": "ok", "prompt_version": "architect@8"}
 
 
 async def test_writer_jobs_fill_sections_and_finish_the_tome(raw_db, google_user, client, key, engine):
@@ -284,7 +284,7 @@ async def test_the_narrator_writes_the_whole_story_once_and_each_act_takes_its_p
     assert all(b["size"] == "plate" and not b.get("question") for b in first)
     assert last[0]["narration"].startswith("Página 3") and last[1]["question"] == "¿Sabías que…?"
     assert await raw_db.fetchval(
-        "select count(*) from public.generation_logs where series_id = $1 and prompt_version = 'narrator@5'", sid) == 1
+        "select count(*) from public.generation_logs where series_id = $1 and prompt_version = 'narrator@6'", sid) == 1
 
 
 async def test_without_sections_the_architect_splits_the_pages(raw_db, google_user, client, key, engine):

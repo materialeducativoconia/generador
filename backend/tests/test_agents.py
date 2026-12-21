@@ -85,6 +85,20 @@ async def test_writer_prompt_keeps_the_stable_prefix_first_for_context_caching()
     assert "Lección 2" in b[-1]["content"]
 
 
+async def test_a_language_tome_tells_the_writer_to_teach_the_language_first():
+    from app.content import Outline
+
+    outline = Outline.model_validate({**OUTLINE, "teaches": "inglés"})
+    plain, english = ScriptedLLM(json.dumps(SECTION)), ScriptedLLM(json.dumps(SECTION))
+
+    await writer(plain, BRIEF, Outline.model_validate(OUTLINE), position=1)
+    await writer(english, BRIEF, outline, position=1)
+
+    assert "Este tomo enseña inglés" in english.calls[0][-1]["content"]
+    assert "Este tomo enseña" not in plain.calls[0][-1]["content"]
+    assert Outline.model_validate(OUTLINE).teaches == ""
+
+
 def test_brand_characters_only_for_personal_use():
     personal = Brief(request="Libro de colorear de Elsa", audience="Preescolar", brand_characters=True).describe()
     for_sale = Brief(request="Libro de colorear de Elsa", audience="Preescolar").describe()
